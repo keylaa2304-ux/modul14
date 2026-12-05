@@ -2,7 +2,7 @@
 
 @section('content')
     <div class="container-sm my-5">
-<form action="{{ route('employees.update', ['employee' => $employee->id]) }}" method="POST">
+<form action="{{ route('employees.update', ['employee' => $employee->id]) }}" method="POST" enctype="multipart/form-data">
     @csrf
     @method('put')
     <div class="row justify-content-center">
@@ -59,6 +59,18 @@
                         <div class="text-danger"><small>{{ $message }}</small></div>
                     @enderror
                 </div>
+
+                                <div class="col-md-12 mb-3">
+                <label for="cv" class="form-label">Curriculum Vitae (CV)</label>
+                <input class="form-control @error('cv') is-invalid @enderror" type="file" name="cv" id="cv">
+                @error('cv')
+                <div class="text-danger"><small>{{ $message }}</small></div>
+                @enderror
+                @if ($employee->original_filename)
+    <small class="text-muted">CV saat ini: {{ $employee->original_filename }}</small>
+@endif
+                </div>
+
             </div>
             <hr>
             <div class="row">

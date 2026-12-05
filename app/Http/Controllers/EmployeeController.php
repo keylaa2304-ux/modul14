@@ -77,7 +77,7 @@ class EmployeeController extends Controller
         }
 
         // ELOQUENT
-        $employee = New Employee;
+        $employee = new Employee;
         $employee->firstname = $request->firstName;
         $employee->lastname = $request->lastName;
         $employee->email = $request->email;
@@ -99,13 +99,12 @@ class EmployeeController extends Controller
      */
     public function show(string $id)
     {
-    $pageTitle = 'Employee Detail';
+        $pageTitle = 'Employee Detail';
 
-    // ELOQUENT
-    $employee = Employee::findOrFail($id);
+        // ELOQUENT
+        $employee = Employee::findOrFail($id);
 
-    return view('employee.show', compact('pageTitle', 'employee'));
-
+        return view('employee.show', compact('pageTitle', 'employee'));
     }
 
     /**
@@ -113,14 +112,13 @@ class EmployeeController extends Controller
      */
     public function edit(string $id)
     {
-    $pageTitle = 'Edit Employee';
+        $pageTitle = 'Edit Employee';
 
-    // ELOQUENT
-    $positions = Position::all();
-    $employee = Employee::find($id);
+        // ELOQUENT
+        $positions = Position::all();
+        $employee = Employee::find($id);
 
-    return view('employee.edit', compact('pageTitle', 'positions', 'employee'));
-
+        return view('employee.edit', compact('pageTitle', 'positions', 'employee'));
     }
 
     /**
@@ -128,33 +126,50 @@ class EmployeeController extends Controller
      */
     public function update(Request $request, string $id)
     {
-    $messages = [
-        'required' => ':Attribute harus diisi.',
-        'email' => 'Isi :attribute dengan format yang benar',
-        'numeric' => 'Isi :attribute dengan angka'
-    ];
+        $messages = [
+            'required' => ':Attribute harus diisi.',
+            'email' => 'Isi :attribute dengan format yang benar',
+            'numeric' => 'Isi :attribute dengan angka',
+            'mimes' => 'File :attribute harus berformat PDF',
+            'max' => 'Ukuran file :attribute maksimal 2 MB',
+        ];
 
-    $validator = Validator::make($request->all(), [
-        'firstName' => 'required',
-        'lastName' => 'required',
-        'email' => 'required|email',
-        'age' => 'required|numeric',
-    ], $messages);
+        $validator = Validator::make($request->all(), [
+            'firstName' => 'required',
+            'lastName' => 'required',
+            'email' => 'required|email',
+            'age' => 'required|numeric',
+            'cv' => 'nullable|file|mimes:pdf|max:2048',
+        ], $messages);
 
-    if ($validator->fails()) {
-        return redirect()->back()->withErrors($validator)->withInput();
-    }
+        if ($validator->fails()) {
+            return redirect()->back()->withErrors($validator)->withInput();
+        }
 
-    // ELOQUENT
-    $employee = Employee::find($id);
-    $employee->firstname = $request->firstName;
-    $employee->lastname = $request->lastName;
-    $employee->email = $request->email;
-    $employee->age = $request->age;
-    $employee->position_id = $request->position;
-    $employee->save();
+        // ELOQUENT
+        $employee = Employee::find($id);
+        $employee->firstname = $request->firstName;
+        $employee->lastname = $request->lastName;
+        $employee->email = $request->email;
+        $employee->age = $request->age;
+        $employee->position_id = $request->position;
 
-    return redirect()->route('employees.index');
+        // Jika ada CV baru: hapus CV lama, lalu simpan CV baru
+        $file = $request->file('cv');
+
+        if ($file != null) {
+            if ($employee->encrypted_filename) {
+                Storage::delete('files/' . $employee->encrypted_filename);
+            }
+
+            $employee->original_filename = $file->getClientOriginalName();
+            $employee->encrypted_filename = $file->hashName();
+            $file->store('files');
+        }
+
+        $employee->save();
+
+        return redirect()->route('employees.index');
     }
 
     /**
@@ -162,13 +177,20 @@ class EmployeeController extends Controller
      */
     public function destroy(string $id)
     {
-    // ELOQUENT
-    Employee::find($id)->delete();
+        // ELOQUENT
+        $employee = Employee::find($id);
 
-    return redirect()->route('employees.index');
+        // Hapus file CV dari storage (jika ada)
+        if ($employee->encrypted_filename) {
+            Storage::delete('files/' . $employee->encrypted_filename);
+        }
+
+        $employee->delete();
+
+        return redirect()->route('employees.index');
     }
 
-        public function downloadFile($employeeId)
+    public function downloadFile($employeeId)
     {
         $employee = Employee::findOrFail($employeeId);
 
@@ -176,8 +198,8 @@ class EmployeeController extends Controller
             abort(404);
         }
 
-        $encryptedFilename = 'files/'.$employee->encrypted_filename;
-        $downloadFilename = Str::lower($employee->firstname.'_'.$employee->lastname.'_cv.pdf');
+        $encryptedFilename = 'files/' . $employee->encrypted_filename;
+        $downloadFilename = Str::lower($employee->firstname . '_' . $employee->lastname . '_cv.pdf');
 
         if (Storage::exists($encryptedFilename)) {
             return Storage::download($encryptedFilename, $downloadFilename);
